@@ -3,3 +3,5 @@ pandas
 openpyxl
 qrcode[pil]
 fpdf2
+gspread
+google-auth
