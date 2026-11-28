@@ -8,6 +8,8 @@ import time as pytime
 from datetime import datetime, timedelta
 import qrcode
 from fpdf import FPDF
+import gspread
+from google.oauth2.service_account import Credentials
 
 # ---------------------------------------------------------
 # 1. PAGE CONFIG & CRISP WHITE CONTRAST THEME + ANIMATIONS
@@ -77,8 +79,6 @@ st.markdown("""
         border: 1px solid #E2E8F0;
         box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
-
-    /* Catalogue Horizontal Row Card Styling */
     .sketch-thumb {
         width: 82px;
         height: 82px;
@@ -266,9 +266,9 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. CONFIGURATION, SKETCH CATALOGUE & EXACT EXCEL SCHEMA
+# 2. CONFIGURATION, CATALOGUE & GOOGLE SHEETS DATABASE ENGINE
 # ---------------------------------------------------------
-EXCEL_FILE = "washwave_database.xlsx"
+EXCEL_FALLBACK_FILE = "washwave_database.xlsx"
 LOGO_FILE = "logo.png"
 MERCHANT_UPI_ID = "washwave.laundry@okaxis"
 MERCHANT_NAME = "WashWave Laundry Services"
@@ -364,52 +364,136 @@ USERS_COLUMNS = ["CustomerID", "Name", "Mobile", "Email", "Address", "Area", "Cr
 TRACKING_META_COLUMNS = ["OrderID", "CustomerID", "ItemsJSON", "PickupSlot", "StageIndex", "DeliveryOTP", "PaymentMethod"]
 FEEDBACK_COLUMNS = ["TicketID", "OrderID", "CustomerID", "Type", "Rating", "Comments", "Status", "CreatedAt"]
 
-def init_excel():
-    if not os.path.exists(EXCEL_FILE):
-        with pd.ExcelWriter(EXCEL_FILE, engine="openpyxl") as writer:
-            pd.DataFrame(columns=ORDERS_COLUMNS).to_excel(writer, sheet_name="Orders", index=False)
-            pd.DataFrame(columns=USERS_COLUMNS).to_excel(writer, sheet_name="Users", index=False)
-            pd.DataFrame(columns=TRACKING_META_COLUMNS).to_excel(writer, sheet_name="OrderMeta", index=False)
-            pd.DataFrame(columns=FEEDBACK_COLUMNS).to_excel(writer, sheet_name="Feedback_Support", index=False)
+SCHEMA_MAP = {
+    "Orders": ORDERS_COLUMNS,
+    "Users": USERS_COLUMNS,
+    "OrderMeta": TRACKING_META_COLUMNS,
+    "Feedback_Support": FEEDBACK_COLUMNS
+}
+
+# ---------------------------------------------------------
+# GOOGLE SHEETS CONNECTION & STORAGE ADAPTER (WITH FALLBACK)
+# ---------------------------------------------------------
+@st.cache_resource(ttl=300)
+def get_gsheet_spreadsheet():
+    """Connects to Google Sheets via st.secrets if configured, otherwise returns None."""
+    try:
+        if "gcp_service_account" in st.secrets and "gsheets" in st.secrets:
+            scopes = [
+                "https://www.googleapis.com/auth/spreadsheets",
+                "https://www.googleapis.com/auth/drive"
+            ]
+            creds = Credentials.from_service_account_info(
+                dict(st.secrets["gcp_service_account"]),
+                scopes=scopes
+            )
+            client = gspread.authorize(creds)
+            sheet_url = st.secrets["gsheets"]["spreadsheet_url"]
+            return client.open_by_url(sheet_url)
+    except Exception as e:
+        st.warning(f"Google Sheets connection notice: {e}")
+    return None
+
+def ensure_worksheet(spreadsheet, sheet_name):
+    cols = SCHEMA_MAP[sheet_name]
+    try:
+        ws = spreadsheet.worksheet(sheet_name)
+    except gspread.WorksheetNotFound:
+        ws = spreadsheet.add_worksheet(title=sheet_name, rows=1000, cols=len(cols))
+        ws.append_row(cols, value_input_option="USER_ENTERED")
+        return ws
+
+    existing_headers = ws.row_values(1)
+    if not existing_headers:
+        ws.append_row(cols, value_input_option="USER_ENTERED")
+    return ws
+
+def init_local_excel():
+    if not os.path.exists(EXCEL_FALLBACK_FILE):
+        with pd.ExcelWriter(EXCEL_FALLBACK_FILE, engine="openpyxl") as writer:
+            for s_name, cols in SCHEMA_MAP.items():
+                pd.DataFrame(columns=cols).to_excel(writer, sheet_name=s_name, index=False)
 
 def load_sheet(sheet_name):
-    init_excel()
+    cols = SCHEMA_MAP[sheet_name]
+    spreadsheet = get_gsheet_spreadsheet()
+    if spreadsheet is not None:
+        try:
+            ws = ensure_worksheet(spreadsheet, sheet_name)
+            records = ws.get_all_values()
+            if len(records) <= 1:
+                return pd.DataFrame(columns=cols)
+            headers = records[0]
+            rows = records[1:]
+            df = pd.DataFrame(rows, columns=headers).fillna("")
+            for c in cols:
+                if c not in df.columns:
+                    df[c] = ""
+            return df[cols].astype(str)
+        except Exception as e:
+            st.error(f"Error reading Google Sheet '{sheet_name}': {e}")
+            return pd.DataFrame(columns=cols)
+
+    # Local Excel fallback if Secrets are not set up yet
+    init_local_excel()
     try:
-        return pd.read_excel(EXCEL_FILE, sheet_name=sheet_name, dtype=str).fillna("")
+        return pd.read_excel(EXCEL_FALLBACK_FILE, sheet_name=sheet_name, dtype=str).fillna("")
     except Exception:
-        col_map = {
-            "Orders": ORDERS_COLUMNS,
-            "Users": USERS_COLUMNS,
-            "OrderMeta": TRACKING_META_COLUMNS,
-            "Feedback_Support": FEEDBACK_COLUMNS
-        }
-        return pd.DataFrame(columns=col_map[sheet_name])
+        return pd.DataFrame(columns=cols)
 
 def save_sheet(df, sheet_name):
-    init_excel()
-    sheets = ["Orders", "Users", "OrderMeta", "Feedback_Support"]
-    all_data = {s: load_sheet(s) for s in sheets}
-    all_data[sheet_name] = df
+    cols = SCHEMA_MAP[sheet_name]
+    clean_df = df.copy()
+    for c in cols:
+        if c not in clean_df.columns:
+            clean_df[c] = ""
+    clean_df = clean_df[cols].fillna("").astype(str)
 
+    spreadsheet = get_gsheet_spreadsheet()
+    if spreadsheet is not None:
+        try:
+            ws = ensure_worksheet(spreadsheet, sheet_name)
+            ws.clear()
+            payload = [cols] + clean_df.values.tolist()
+            ws.update(payload, value_input_option="USER_ENTERED")
+            return True
+        except Exception as e:
+            st.error(f"Error updating Google Sheet '{sheet_name}': {e}")
+            st.stop()
+
+    # Local Excel fallback
+    init_local_excel()
+    all_data = {s: load_sheet(s) for s in SCHEMA_MAP}
+    all_data[sheet_name] = clean_df
     for _ in range(5):
         try:
-            with pd.ExcelWriter(EXCEL_FILE, engine="openpyxl") as writer:
+            with pd.ExcelWriter(EXCEL_FALLBACK_FILE, engine="openpyxl") as writer:
                 for s_name, s_df in all_data.items():
                     s_df.to_excel(writer, sheet_name=s_name, index=False)
             return True
         except PermissionError:
             pytime.sleep(0.5)
-
-    st.error("⚠️ `washwave_database.xlsx` is currently open in Excel or locked by OneDrive. Please close Excel and retry.")
+    st.error("⚠️ Local Excel file is open. Please close Excel and retry.")
     st.stop()
 
 def append_row(sheet_name, row_dict):
+    cols = SCHEMA_MAP[sheet_name]
+    spreadsheet = get_gsheet_spreadsheet()
+    if spreadsheet is not None:
+        try:
+            ws = ensure_worksheet(spreadsheet, sheet_name)
+            row_values = [str(row_dict.get(c, "")) for c in cols]
+            ws.append_row(row_values, value_input_option="USER_ENTERED")
+            return True
+        except Exception as e:
+            st.error(f"Error saving to Google Sheet '{sheet_name}': {e}")
+            st.stop()
+
     df = load_sheet(sheet_name)
     updated = pd.concat([df, pd.DataFrame([row_dict])], ignore_index=True)
     save_sheet(updated, sheet_name)
 
 def parse_safe_stage_index(raw_val):
-    """Clamps stored stage index safely to [0, len(TRACKING_STAGES) - 1]."""
     try:
         idx = int(float(str(raw_val).strip()))
     except (ValueError, TypeError):
@@ -1098,7 +1182,7 @@ def page_dashboard():
             st.markdown('</div>', unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 9. PAGE 4: 5-STAGE TIMELINE ORDER TRACKING (SINGLE-LINE HTML)
+# 9. PAGE 4: 5-STAGE TIMELINE ORDER TRACKING
 # ---------------------------------------------------------
 def page_tracking():
     render_brand_header()
@@ -1131,7 +1215,6 @@ def page_tracking():
 
     st.progress((stage_idx + 1) / len(TRACKING_STAGES))
 
-    # Single-line HTML avoids Markdown 4-space code block parsing
     timeline_html = '<div class="timeline-wrap">'
     for i, label in enumerate(TRACKING_STAGES):
         if i < stage_idx:
@@ -1251,7 +1334,7 @@ def page_support():
         st.dataframe(my_fb, use_container_width=True)
 
 # ---------------------------------------------------------
-# 12. PAGE 7: ADMIN PANEL (CLAMPED STAGE INDEX FIX)
+# 12. PAGE 7: ADMIN PANEL (GOOGLE SHEETS LIVE + EXCEL EXPORT)
 # ---------------------------------------------------------
 def page_admin():
     render_brand_header()
@@ -1262,6 +1345,11 @@ def page_admin():
         if pwd:
             st.error("Incorrect password.")
         return
+
+    if get_gsheet_spreadsheet() is not None:
+        st.success("🟢 Connected to Live Google Sheets Cloud Database")
+    else:
+        st.info("🟡 Running on Local Excel Mode (Configure Streamlit Secrets to sync with Google Sheets)")
 
     orders_df = load_sheet("Orders")
     users_df = load_sheet("Users")
