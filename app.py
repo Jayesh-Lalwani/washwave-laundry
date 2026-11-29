@@ -329,7 +329,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. CONFIGURATION, CATALOGUE, AVAILABILITY MATRIX & STORAGE
+# 2. CONFIGURATION, RATE-SHEET CATALOGUE & AVAILABILITY MATRIX
 # ---------------------------------------------------------
 EXCEL_FALLBACK_FILE = "washwave_database.xlsx"
 LOGO_FILE = "logo.png"
@@ -366,89 +366,226 @@ SERVICE_MULTIPLIERS = {
     "Dry Cleaning": 1.55
 }
 
+# Exact Rate Sheet Catalog (Product -> Items with per-service rates & units)
 CATEGORY_CATALOG = {
     "Daily Wear": {
-        "desc": "Everyday T-Shirts, Shirts, Jeans, Woolens & Jackets",
-        "base_rate": 110.0,
-        "cost_per_kg": 52.0,
+        "desc": "Mixed Clothes (per kg), Shirts, T-Shirts, Trousers, Jeans & Sweaters/Jackets",
+        "base_rate": 50.0,
+        "cost_per_kg": 24.0,
         "unit": "kg",
         "items": [
-            {"name": "Everyday Cotton & Synthetic Wear", "unit": "kg", "rate_mult": 1.0, "note": ""},
-            {"name": "Woolens, Sweaters & Jackets", "unit": "piece", "rate_mult": 1.25, "note": "Gentle/cold wash or dry clean only"}
+            {
+                "name": "Mixed clothes (per kg)",
+                "unit": "kg",
+                "rates": {"Wash & Fold": 50.0, "Wash & Iron": 99.0}
+            },
+            {
+                "name": "Shirt / T-Shirt",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 110.0,
+                    "Wash & Fold": 22.0,
+                    "Wash & Iron": 45.0,
+                    "Ironing": 7.0,
+                    "Steam Ironing": 18.0
+                }
+            },
+            {
+                "name": "Trousers / Jeans",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 110.0,
+                    "Wash & Fold": 25.0,
+                    "Wash & Iron": 40.0,
+                    "Ironing": 7.0,
+                    "Steam Ironing": 22.0
+                }
+            },
+            {
+                "name": "Sweater / Jacket",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 220.0,
+                    "Wash & Fold": 90.0
+                }
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M14 58 L26 50 Q34 56 42 50 L54 58 L60 72 L51 77 L48 70 L48 112 L20 112 L20 70 L17 77 L8 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/><path d="M64 48 L74 43 Q82 49 90 43 L100 48 L108 98 L101 100 L97 66 L97 114 Q82 118 67 114 L67 66 L63 100 L56 98 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><line x1="82" y1="48" x2="82" y2="115" stroke="#0F1E36" stroke-width="1.9"/><path d="M122 44 L142 46 L146 96 L138 96 L136 74 L126 114 L144 114 L144 120 L118 120 L124 80 L116 68 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/></svg>'
     },
-    "Beddings": {
-        "desc": "Bedsheets, Pillow Covers, Blankets, Quilts & Comforters",
-        "base_rate": 140.0,
-        "cost_per_kg": 68.0,
-        "unit": "kg",
-        "items": [
-            {"name": "Bedsheets, Pillow & Bed Covers", "unit": "kg", "rate_mult": 1.0, "note": ""},
-            {"name": "Blankets, Quilts, Comforters & Heavy Duvets", "unit": "piece", "rate_mult": 1.45, "note": "Heavy bedding care"}
-        ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 Q80 28 124 42 Q128 48 122 54 Q80 64 38 54 Q32 48 36 42 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M34 58 Q80 68 126 58 Q130 64 122 70 Q80 80 38 70 Q30 64 34 58 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M32 72 L128 72 Q134 78 128 86 L32 86 Q26 78 32 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M22 88 L138 88 Q146 104 138 122 L22 122 Q14 104 22 88 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/></svg>'
-    },
     "Ethnic": {
-        "desc": "Sarees, Sherwanis, Lehengas, Zari & Silk Wear",
-        "base_rate": 180.0,
-        "cost_per_kg": 85.0,
+        "desc": "Cotton & Silk Sarees, Sherwanis & Lehengas",
+        "base_rate": 200.0,
+        "cost_per_kg": 90.0,
         "unit": "piece",
         "items": [
-            {"name": "Sarees, Sherwanis, Lehengas & Silk Kurta", "unit": "piece", "rate_mult": 1.0, "note": "Delicate zari/silk care"}
+            {
+                "name": "Saree (cotton)",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 200.0, "Steam Ironing": 90.0}
+            },
+            {
+                "name": "Saree (silk)",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 280.0, "Ironing": 50.0, "Steam Ironing": 90.0}
+            },
+            {
+                "name": "Sherwani",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 550.0, "Steam Ironing": 220.0}
+            },
+            {
+                "name": "Lehenga",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 650.0, "Steam Ironing": 220.0}
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M44 16 C44 11, 50 11, 50 16 C50 19, 47 21, 47 24 L26 33 L68 33 L47 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 33 L33 48 Q45 54 57 48 L55 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M56 33 L34 62 Q30 85 36 112 L28 142 L64 142 L68 116 L76 110 L62 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 33 L68 116 M34 62 L58 84 M33 78 L60 98" fill="none" stroke="#0F1E36" stroke-width="1.8" stroke-linecap="round"/><path d="M111 16 C111 11, 117 11, 117 16 C117 19, 114 21, 114 24 L96 32 L132 32 L114 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M105 28 L123 28 L125 34 L103 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M103 34 L88 42 L84 96 L92 98 L96 58 L94 134 Q114 138 134 134 L132 58 L136 98 L144 96 L140 42 L125 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><line x1="114" y1="34" x2="114" y2="136" stroke="#0F1E36" stroke-width="2.2"/><circle cx="117" cy="48" r="2" fill="#0F1E36"/><circle cx="117" cy="62" r="2" fill="#0F1E36"/><circle cx="117" cy="76" r="2" fill="#0F1E36"/></svg>'
     },
-    "Curtains": {
-        "desc": "Window Drapes, Sheer, Lined, Velvet & Silk Curtains",
-        "base_rate": 130.0,
-        "cost_per_kg": 60.0,
-        "unit": "kg",
+    "Beddings": {
+        "desc": "Bedsheets (Double), Blankets, Quilts & Comforters",
+        "base_rate": 75.0,
+        "cost_per_kg": 35.0,
+        "unit": "piece",
         "items": [
-            {"name": "Standard Cotton / Sheer Curtains", "unit": "kg", "rate_mult": 1.0, "note": ""},
-            {"name": "Heavy, Lined, Velvet or Silk Curtains", "unit": "piece", "rate_mult": 1.4, "note": "Delicate/heavy drapery care"}
+            {
+                "name": "Bedsheet (double)",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 220.0,
+                    "Wash & Fold": 75.0,
+                    "Wash & Iron": 100.0,
+                    "Ironing": 25.0,
+                    "Steam Ironing": 40.0
+                }
+            },
+            {
+                "name": "Blanket / Quilt (single)",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 350.0,
+                    "Wash & Fold": 180.0
+                }
+            }
+        ],
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 Q80 28 124 42 Q128 48 122 54 Q80 64 38 54 Q32 48 36 42 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M34 58 Q80 68 126 58 Q130 64 122 70 Q80 80 38 70 Q30 64 34 58 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M32 72 L128 72 Q134 78 128 86 L32 86 Q26 78 32 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M22 88 L138 88 Q146 104 138 122 L22 122 Q14 104 22 88 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/></svg>'
+    },
+    "Curtains": {
+        "desc": "Light & Heavy Window Curtains (per panel)",
+        "base_rate": 120.0,
+        "cost_per_kg": 55.0,
+        "unit": "panel",
+        "items": [
+            {
+                "name": "Light curtain (per panel)",
+                "unit": "panel",
+                "rates": {
+                    "Dry Cleaning": 180.0,
+                    "Wash & Fold": 90.0,
+                    "Wash & Iron": 120.0,
+                    "Ironing": 35.0,
+                    "Steam Ironing": 55.0
+                }
+            },
+            {
+                "name": "Heavy curtain (per panel)",
+                "unit": "panel",
+                "rates": {
+                    "Dry Cleaning": 280.0,
+                    "Steam Ironing": 100.0
+                }
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><line x1="22" y1="24" x2="138" y2="24" stroke="#0F1E36" stroke-width="3"/><path d="M28 24 L68 24 Q64 62 46 86 L56 136 Q38 142 22 136 L32 86 Q28 56 28 24 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="30" y="83" width="18" height="6" rx="2" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M92 24 L132 24 Q132 56 128 86 L138 136 Q122 142 104 136 L114 86 Q96 62 92 24 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="112" y="83" width="18" height="6" rx="2" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/></svg>'
     },
     "Soft Toys": {
-        "desc": "Plushies, Stuffed Animals, Large & Electronic Toys",
-        "base_rate": 110.0,
-        "cost_per_kg": 50.0,
+        "desc": "Small, Medium & Large/Delicate Soft Toys",
+        "base_rate": 70.0,
+        "cost_per_kg": 32.0,
         "unit": "piece",
         "items": [
-            {"name": "Standard Plush Toy", "unit": "piece", "rate_mult": 1.0, "note": ""},
-            {"name": "Large / Delicate / Electronic Toy", "unit": "piece", "rate_mult": 1.35, "note": "Specialist surface/solvent care"}
+            {
+                "name": "Small soft toy",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 150.0, "Wash & Fold": 70.0}
+            },
+            {
+                "name": "Medium soft toy",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 220.0, "Wash & Fold": 110.0}
+            },
+            {
+                "name": "Large / Delicate / Electronic Toy",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 300.0}
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><circle cx="52" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="108" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="80" cy="56" r="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="80" cy="102" rx="28" ry="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="44" cy="92" rx="11" ry="18" transform="rotate(30 44 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="116" cy="92" rx="11" ry="18" transform="rotate(-30 116 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="56" cy="124" rx="13" ry="16" transform="rotate(-15 56 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="104" cy="124" rx="13" ry="16" transform="rotate(15 104 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><circle cx="71" cy="52" r="3" fill="#0F1E36"/><circle cx="89" cy="52" r="3" fill="#0F1E36"/></svg>'
     },
     "Bags": {
-        "desc": "Backpacks, Handbags, Duffel & Laptop Bags",
-        "base_rate": 160.0,
-        "cost_per_kg": 75.0,
+        "desc": "Handbags, Backpacks, Duffel & Laptop Bags",
+        "base_rate": 350.0,
+        "cost_per_kg": 150.0,
         "unit": "piece",
         "items": [
-            {"name": "Backpack / Handbag / Laptop Bag", "unit": "piece", "rate_mult": 1.0, "note": ""}
+            {
+                "name": "Handbag",
+                "unit": "piece",
+                "rates": {"Dry Cleaning": 350.0}
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 C36 30, 52 30, 52 42" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M22 58 C22 38, 66 38, 66 58 L70 118 Q44 124 18 118 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="26" y="76" width="36" height="36" rx="5" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M100 66 C102 28, 124 28, 134 68" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M90 66 Q114 78 138 66 L146 112 Q116 124 84 112 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/></svg>'
     },
     "Shoes": {
-        "desc": "Sneakers, Leather Shoes & Sports Footwear",
-        "base_rate": 140.0,
-        "cost_per_kg": 65.0,
+        "desc": "Sneakers, Leather Shoes & Sports Footwear (per pair)",
+        "base_rate": 280.0,
+        "cost_per_kg": 120.0,
         "unit": "pair",
         "items": [
-            {"name": "Sneakers / Leather / Sports Footwear", "unit": "pair", "rate_mult": 1.0, "note": ""}
+            {
+                "name": "Sneakers (pair)",
+                "unit": "pair",
+                "rates": {"Dry Cleaning": 280.0}
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M26 78 L34 62 L52 68 L74 82 Q78 86 76 92 L26 92 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 86 L20 70 L38 76 L62 90 Q66 94 64 102 L12 102 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M98 78 L108 62 L124 68 L146 80 Q150 84 148 90 L98 90 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M84 88 L94 70 L112 76 L136 88 Q140 92 138 100 L96 100 L96 96 L84 96 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/></svg>'
     },
     "Institutional": {
-        "desc": "Hotels, Towels, Linens, Uniforms & Blazers",
-        "base_rate": 75.0,
-        "cost_per_kg": 38.0,
+        "desc": "Hotel Linen (per kg), Uniform Shirts/Trousers & Blazers/Jackets",
+        "base_rate": 55.0,
+        "cost_per_kg": 26.0,
         "unit": "kg",
         "items": [
-            {"name": "Linen, Towels & Standard Uniforms", "unit": "kg", "rate_mult": 1.0, "note": ""},
-            {"name": "Coats, Blazers & Uniform Jackets", "unit": "piece", "rate_mult": 1.6, "note": "Structured jacket care"}
+            {
+                "name": "Hotel linen (per kg)",
+                "unit": "kg",
+                "rates": {
+                    "Dry Cleaning": 95.0,
+                    "Wash & Fold": 55.0,
+                    "Wash & Iron": 85.0,
+                    "Ironing": 35.0,
+                    "Steam Ironing": 45.0
+                }
+            },
+            {
+                "name": "Uniform shirt / trouser",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 120.0,
+                    "Wash & Fold": 35.0,
+                    "Wash & Iron": 55.0,
+                    "Ironing": 12.0,
+                    "Steam Ironing": 22.0
+                }
+            },
+            {
+                "name": "Coats, Blazers & Uniform Jackets",
+                "unit": "piece",
+                "rates": {
+                    "Dry Cleaning": 250.0,
+                    "Ironing": 40.0,
+                    "Steam Ironing": 60.0
+                }
+            }
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><g stroke="#0F1E36" stroke-width="2.5" fill="#FFFFFF"><rect x="28" y="30" width="104" height="24" rx="10"/><rect x="28" y="54" width="104" height="24" rx="10"/><rect x="28" y="78" width="104" height="24" rx="10"/><rect x="28" y="102" width="104" height="24" rx="10"/></g><g stroke="#0F1E36" stroke-width="2"><line x1="46" y1="30" x2="46" y2="126"/><line x1="55" y1="30" x2="55" y2="126"/><line x1="64" y1="30" x2="64" y2="126"/></g></svg>'
     }
@@ -490,11 +627,23 @@ CATEGORY_DEFAULT_AVAILABILITY = {
 }
 
 ITEM_LEVEL_OVERRIDES = {
-    ("Beddings", "Blankets, Quilts, Comforters & Heavy Duvets"): {
+    ("Daily Wear", "Mixed clothes (per kg)"): {
+        "allowed": {"Dry Cleaning": False, "Wash & Fold": True, "Wash & Iron": True, "Ironing": False, "Steam Ironing": False},
+        "reason": "Bulk per-kg mixed loads apply to Wash & Fold and Wash & Iron; select per-piece items for Dry Cleaning or pressing."
+    },
+    ("Daily Wear", "Sweater / Jacket"): {
+        "allowed": {"Dry Cleaning": True, "Wash & Fold": True, "Wash & Iron": False, "Ironing": False, "Steam Ironing": False},
+        "reason": "Woolens, sweaters and jackets allow Dry Cleaning and gentle/cold Wash & Fold only."
+    },
+    ("Ethnic", "Saree (silk)"): {
+        "allowed": {"Dry Cleaning": True, "Wash & Fold": False, "Wash & Iron": False, "Ironing": True, "Steam Ironing": True},
+        "reason": "Silk sarees can't be machine washed; use Dry Cleaning, Ironing or Steam Ironing."
+    },
+    ("Beddings", "Blanket / Quilt (single)"): {
         "allowed": {"Dry Cleaning": True, "Wash & Fold": True, "Wash & Iron": False, "Ironing": False, "Steam Ironing": False},
         "reason": "Blankets, quilts and heavy duvets are restricted to Dry Cleaning and Wash & Fold only."
     },
-    ("Curtains", "Heavy, Lined, Velvet or Silk Curtains"): {
+    ("Curtains", "Heavy curtain (per panel)"): {
         "allowed": {"Dry Cleaning": True, "Wash & Fold": False, "Wash & Iron": False, "Ironing": False, "Steam Ironing": True},
         "reason": "Heavy, lined, velvet or silk curtains allow Dry Cleaning and Steam Ironing only."
     },
@@ -505,10 +654,6 @@ ITEM_LEVEL_OVERRIDES = {
     ("Institutional", "Coats, Blazers & Uniform Jackets"): {
         "allowed": {"Dry Cleaning": True, "Wash & Fold": False, "Wash & Iron": False, "Ironing": True, "Steam Ironing": True},
         "reason": "Coats, blazers and uniform jackets allow Dry Cleaning, Ironing or Steam Ironing only."
-    },
-    ("Daily Wear", "Woolens, Sweaters & Jackets"): {
-        "allowed": {"Dry Cleaning": True, "Wash & Fold": True, "Wash & Iron": False, "Ironing": False, "Steam Ironing": False},
-        "reason": "Woolens, sweaters and jackets allow Dry Cleaning and gentle/cold Wash & Fold only."
     }
 }
 
@@ -705,6 +850,7 @@ def build_default_availability_and_pricing():
             item_name = item_obj["name"]
             override = ITEM_LEVEL_OVERRIDES.get((prod_name, item_name))
             rule_src = override if override else cat_rule
+            explicit_rates = item_obj.get("rates", {})
             for srv in ALL_SERVICES:
                 is_allowed = bool(rule_src["allowed"].get(srv, False))
                 reason = "" if is_allowed else rule_src["reason"]
@@ -715,8 +861,15 @@ def build_default_availability_and_pricing():
                     "Allowed": "Y" if is_allowed else "N",
                     "Reason": reason
                 })
-                rate_val = round(cat_meta["base_rate"] * item_obj["rate_mult"] * SERVICE_MULTIPLIERS[srv], 2) if is_allowed else 0.0
-                cost_val = round(cat_meta["cost_per_kg"] * item_obj["rate_mult"] * SERVICE_MULTIPLIERS[srv], 2) if is_allowed else 0.0
+                if is_allowed:
+                    if srv in explicit_rates:
+                        rate_val = float(explicit_rates[srv])
+                    else:
+                        rate_val = round(cat_meta["base_rate"] * SERVICE_MULTIPLIERS[srv], 2)
+                    cost_val = round(rate_val * 0.45, 2)
+                else:
+                    rate_val, cost_val = 0.0, 0.0
+
                 price_rows.append({
                     "Product": prod_name,
                     "Item": item_name,
@@ -756,12 +909,20 @@ def get_availability_and_pricing():
         avail_df = load_sheet("ServiceAvailability")
         price_df = load_sheet("PricingMatrix")
         def_avail, def_price = build_default_availability_and_pricing()
-        if avail_df.empty:
+
+        expected_pairs = set(zip(def_avail["Product"], def_avail["Item"]))
+        existing_pairs = set(zip(avail_df["Product"], avail_df["Item"])) if not avail_df.empty else set()
+
+        # Auto-sync if empty or if new Rate Sheet items were added
+        if avail_df.empty or existing_pairs != expected_pairs:
             avail_df = def_avail
+            price_df = def_price
             save_sheet(avail_df, "ServiceAvailability")
-        if price_df.empty:
+            save_sheet(price_df, "PricingMatrix")
+        elif price_df.empty:
             price_df = def_price
             save_sheet(price_df, "PricingMatrix")
+
         st.session_state.avail_df = avail_df
         st.session_state.price_df = price_df
         _rebuild_rule_lookup_dict(avail_df, price_df)
@@ -1260,7 +1421,7 @@ def upsert_cart_line(category, item, service, qty, rate, cost, unit):
             removed = st.session_state.cart.pop(idx)
             st.session_state.last_removed_line = removed
         return
-    clean_qty = int(round(qty)) if unit in ("piece", "pair") else round(float(qty), 2)
+    clean_qty = int(round(qty)) if unit in ("piece", "pair", "panel") else round(float(qty), 2)
     line_total = round(rate * clean_qty, 2)
     if idx != -1:
         st.session_state.cart[idx]["qty_kg"] = clean_qty
@@ -1420,9 +1581,10 @@ def render_booking_workspace(user):
                             st.error("No services are currently enabled for this item.")
                         else:
                             _, _, active_rate, active_cost, active_unit = srv_eval[active_srv]
-                            step_val = 1 if active_unit in ("piece", "pair") else 0.5
-                            min_val = 1 if active_unit in ("piece", "pair") else 1.0
-                            max_val = 200 if active_unit in ("piece", "pair") else 500.0
+                            is_discrete = active_unit in ("piece", "pair", "panel")
+                            step_val = 1 if is_discrete else 0.5
+                            min_val = 1 if is_discrete else 1.0
+                            max_val = 200 if is_discrete else 500.0
 
                             cart_idx = find_cart_line_index(cat_name, chosen_item, active_srv)
                             in_cart_qty = st.session_state.cart[cart_idx]["qty_kg"] if cart_idx != -1 else 0
@@ -1463,7 +1625,7 @@ def render_booking_workspace(user):
                                             )
                                             st.rerun() if new_q == 0 else st.rerun(scope="fragment")
                                     with q_num:
-                                        if active_unit in ("piece", "pair"):
+                                        if is_discrete:
                                             typed_q = st.number_input(
                                                 f"Qty ({active_unit})",
                                                 min_value=0,
@@ -1527,8 +1689,9 @@ def render_booking_workspace(user):
                     u_lbl = line.get("unit", "kg")
                     if u_lbl == "kg":
                         has_weight_items = True
-                    step_v = 1 if u_lbl in ("piece", "pair") else 0.5
-                    min_v = 1 if u_lbl in ("piece", "pair") else 1.0
+                    is_disc = u_lbl in ("piece", "pair", "panel")
+                    step_v = 1 if is_disc else 0.5
+                    min_v = 1 if is_disc else 1.0
 
                     c_item, c_qty_ctrl, c_del = st.columns([2.6, 1.8, 0.6], vertical_alignment="center")
                     with c_item:
@@ -2135,8 +2298,9 @@ def page_admin():
                         if not str(updated_price_df.loc[p_mask, "Rate"].iloc[0]).strip():
                             cat_m = CATEGORY_CATALOG[prod]
                             itm_m = next((x for x in cat_m["items"] if x["name"] == itm), cat_m["items"][0])
-                            def_r = round(cat_m["base_rate"] * itm_m["rate_mult"] * SERVICE_MULTIPLIERS[srv], 2)
-                            def_c = round(cat_m["cost_per_kg"] * itm_m["rate_mult"] * SERVICE_MULTIPLIERS[srv], 2)
+                            explicit_r = itm_m.get("rates", {}).get(srv)
+                            def_r = float(explicit_r) if explicit_r is not None else round(cat_m["base_rate"] * SERVICE_MULTIPLIERS[srv], 2)
+                            def_c = round(def_r * 0.45, 2)
                             updated_price_df.loc[p_mask, "Rate"] = f"{def_r:.2f}"
                             updated_price_df.loc[p_mask, "Cost"] = f"{def_c:.2f}"
                     elif not is_on and p_mask.any():
