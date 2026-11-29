@@ -391,7 +391,7 @@ def get_gsheet_spreadsheet():
             sheet_url = st.secrets["gsheets"]["spreadsheet_url"]
             return client.open_by_url(sheet_url)
     except Exception as e:
-        st.warning(f"Google Sheets connection notice: {e}")
+        #st.warning(f"Google Sheets connection notice: {e}")
     return None
 
 def ensure_worksheet(spreadsheet, sheet_name):
@@ -1349,7 +1349,7 @@ def page_admin():
     if get_gsheet_spreadsheet() is not None:
         st.success("🟢 Connected to Live Google Sheets Cloud Database")
     else:
-        st.info("🟡 Running on Local Excel Mode (Configure Streamlit Secrets to sync with Google Sheets)")
+        #st.info("🟡 Running on Local Excel Mode (Configure Streamlit Secrets to sync with Google Sheets)")
 
     orders_df = load_sheet("Orders")
     users_df = load_sheet("Users")
