@@ -3,7 +3,6 @@ import pandas as pd
 import re
 import os
 import io
-import json
 import random
 import time as pytime
 from datetime import datetime, timedelta
@@ -13,7 +12,7 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 # ---------------------------------------------------------
-# 1. PAGE CONFIG & CRISP WHITE CONTRAST THEME + ANIMATIONS
+# 1. PAGE CONFIG & CRISP WHITE CONTRAST THEME + GPU ANIMATIONS
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="WashWave | Freshness In Every Wave",
@@ -125,15 +124,6 @@ st.markdown("""
         text-decoration: line-through;
         margin-bottom: 2px;
     }
-    .srv-active-badge {
-        background: #ECFEFF;
-        border: 1px solid #18B4C4;
-        border-radius: 8px;
-        padding: 6px 10px;
-        color: #0A2E52;
-        font-size: 12px;
-        font-weight: 600;
-    }
 
     /* Animated Washing Machine Widget */
     .wm-container {
@@ -212,7 +202,7 @@ st.markdown("""
         100% { transform: rotate(360deg); }
     }
 
-    /* Full-Screen Branded Navigation Loader Overlay */
+    /* Non-blocking GPU Branded Navigation Loader Overlay (0.42s smooth crossfade) */
     .ww-nav-overlay {
         position: fixed;
         inset: 0;
@@ -223,8 +213,8 @@ st.markdown("""
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        pointer-events: all;
-        animation: wwFadeIn 0.16s ease-out forwards;
+        pointer-events: none;
+        animation: wwOverlayCycle 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .ww-nav-card {
         background: #FFFFFF;
@@ -239,17 +229,21 @@ st.markdown("""
     .ww-content-ready {
         animation: wwCrossfadeIn 0.25s ease-out;
     }
-    @keyframes wwFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
+    @keyframes wwOverlayCycle {
+        0% { opacity: 1; visibility: visible; pointer-events: all; }
+        75% { opacity: 1; visibility: visible; pointer-events: all; }
+        100% { opacity: 0; visibility: hidden; pointer-events: none; }
     }
     @keyframes wwCrossfadeIn {
-        from { opacity: 0.35; transform: translateY(3px); }
-        to { opacity: 1; transform: translateY(0); }
+        from { opacity: 0.45; }
+        to { opacity: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
         .wm-drum, .ww-nav-overlay, .ww-content-ready, .checkmark-circle {
             animation: none !important;
+        }
+        .ww-nav-overlay {
+            display: none !important;
         }
     }
 
@@ -324,7 +318,7 @@ st.markdown("""
         font-size: 36px;
         line-height: 64px;
         margin: 0 auto 12px auto;
-        animation: popIn 0.5s ease-out;
+        animation: popIn 0.4s ease-out;
     }
     @keyframes popIn {
         0% { transform: scale(0.2); opacity: 0; }
@@ -372,18 +366,17 @@ SERVICE_MULTIPLIERS = {
     "Dry Cleaning": 1.55
 }
 
-# 8 Product Categories + Item-Level Sub-Options & Units
 CATEGORY_CATALOG = {
-    "Soft Toys": {
-        "desc": "Plushies, Stuffed Animals, Large & Electronic Toys",
+    "Daily Wear": {
+        "desc": "Everyday T-Shirts, Shirts, Jeans, Woolens & Jackets",
         "base_rate": 110.0,
-        "cost_per_kg": 50.0,
-        "unit": "piece",
+        "cost_per_kg": 52.0,
+        "unit": "kg",
         "items": [
-            {"name": "Standard Plush Toy", "unit": "piece", "rate_mult": 1.0, "note": ""},
-            {"name": "Large / Delicate / Electronic Toy", "unit": "piece", "rate_mult": 1.35, "note": "Specialist surface/solvent care"}
+            {"name": "Everyday Cotton & Synthetic Wear", "unit": "kg", "rate_mult": 1.0, "note": ""},
+            {"name": "Woolens, Sweaters & Jackets", "unit": "piece", "rate_mult": 1.25, "note": "Gentle/cold wash or dry clean only"}
         ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><circle cx="52" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="108" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="80" cy="56" r="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="80" cy="102" rx="28" ry="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="44" cy="92" rx="11" ry="18" transform="rotate(30 44 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="116" cy="92" rx="11" ry="18" transform="rotate(-30 116 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="56" cy="124" rx="13" ry="16" transform="rotate(-15 56 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="104" cy="124" rx="13" ry="16" transform="rotate(15 104 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><circle cx="71" cy="52" r="3" fill="#0F1E36"/><circle cx="89" cy="52" r="3" fill="#0F1E36"/></svg>'
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M14 58 L26 50 Q34 56 42 50 L54 58 L60 72 L51 77 L48 70 L48 112 L20 112 L20 70 L17 77 L8 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/><path d="M64 48 L74 43 Q82 49 90 43 L100 48 L108 98 L101 100 L97 66 L97 114 Q82 118 67 114 L67 66 L63 100 L56 98 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><line x1="82" y1="48" x2="82" y2="115" stroke="#0F1E36" stroke-width="1.9"/><path d="M122 44 L142 46 L146 96 L138 96 L136 74 L126 114 L144 114 L144 120 L118 120 L124 80 L116 68 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/></svg>'
     },
     "Beddings": {
         "desc": "Bedsheets, Pillow Covers, Blankets, Quilts & Comforters",
@@ -396,26 +389,15 @@ CATEGORY_CATALOG = {
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 Q80 28 124 42 Q128 48 122 54 Q80 64 38 54 Q32 48 36 42 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M34 58 Q80 68 126 58 Q130 64 122 70 Q80 80 38 70 Q30 64 34 58 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M32 72 L128 72 Q134 78 128 86 L32 86 Q26 78 32 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><path d="M22 88 L138 88 Q146 104 138 122 L22 122 Q14 104 22 88 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/></svg>'
     },
-    "Daily Wear": {
-        "desc": "Everyday T-Shirts, Shirts, Jeans, Woolens & Jackets",
-        "base_rate": 110.0,
-        "cost_per_kg": 52.0,
-        "unit": "kg",
-        "items": [
-            {"name": "Everyday Cotton & Synthetic Wear", "unit": "kg", "rate_mult": 1.0, "note": ""},
-            {"name": "Woolens, Sweaters & Jackets", "unit": "piece", "rate_mult": 1.25, "note": "Gentle/cold wash or dry clean only"}
-        ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M14 58 L26 50 Q34 56 42 50 L54 58 L60 72 L51 77 L48 70 L48 112 L20 112 L20 70 L17 77 L8 72 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/><path d="M64 48 L74 43 Q82 49 90 43 L100 48 L108 98 L101 100 L97 66 L97 114 Q82 118 67 114 L67 66 L63 100 L56 98 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><line x1="82" y1="48" x2="82" y2="115" stroke="#0F1E36" stroke-width="1.9"/><path d="M122 44 L142 46 L146 96 L138 96 L136 74 L126 114 L144 114 L144 120 L118 120 L124 80 L116 68 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.3" stroke-linejoin="round"/></svg>'
-    },
-    "Bags": {
-        "desc": "Backpacks, Handbags, Duffel & Laptop Bags",
-        "base_rate": 160.0,
-        "cost_per_kg": 75.0,
+    "Ethnic": {
+        "desc": "Sarees, Sherwanis, Lehengas, Zari & Silk Wear",
+        "base_rate": 180.0,
+        "cost_per_kg": 85.0,
         "unit": "piece",
         "items": [
-            {"name": "Backpack / Handbag / Laptop Bag", "unit": "piece", "rate_mult": 1.0, "note": ""}
+            {"name": "Sarees, Sherwanis, Lehengas & Silk Kurta", "unit": "piece", "rate_mult": 1.0, "note": "Delicate zari/silk care"}
         ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 C36 30, 52 30, 52 42" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M22 58 C22 38, 66 38, 66 58 L70 118 Q44 124 18 118 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="26" y="76" width="36" height="36" rx="5" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M100 66 C102 28, 124 28, 134 68" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M90 66 Q114 78 138 66 L146 112 Q116 124 84 112 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M44 16 C44 11, 50 11, 50 16 C50 19, 47 21, 47 24 L26 33 L68 33 L47 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 33 L33 48 Q45 54 57 48 L55 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M56 33 L34 62 Q30 85 36 112 L28 142 L64 142 L68 116 L76 110 L62 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 33 L68 116 M34 62 L58 84 M33 78 L60 98" fill="none" stroke="#0F1E36" stroke-width="1.8" stroke-linecap="round"/><path d="M111 16 C111 11, 117 11, 117 16 C117 19, 114 21, 114 24 L96 32 L132 32 L114 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M105 28 L123 28 L125 34 L103 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M103 34 L88 42 L84 96 L92 98 L96 58 L94 134 Q114 138 134 134 L132 58 L136 98 L144 96 L140 42 L125 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><line x1="114" y1="34" x2="114" y2="136" stroke="#0F1E36" stroke-width="2.2"/><circle cx="117" cy="48" r="2" fill="#0F1E36"/><circle cx="117" cy="62" r="2" fill="#0F1E36"/><circle cx="117" cy="76" r="2" fill="#0F1E36"/></svg>'
     },
     "Curtains": {
         "desc": "Window Drapes, Sheer, Lined, Velvet & Silk Curtains",
@@ -428,15 +410,36 @@ CATEGORY_CATALOG = {
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><line x1="22" y1="24" x2="138" y2="24" stroke="#0F1E36" stroke-width="3"/><path d="M28 24 L68 24 Q64 62 46 86 L56 136 Q38 142 22 136 L32 86 Q28 56 28 24 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="30" y="83" width="18" height="6" rx="2" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M92 24 L132 24 Q132 56 128 86 L138 136 Q122 142 104 136 L114 86 Q96 62 92 24 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="112" y="83" width="18" height="6" rx="2" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/></svg>'
     },
-    "Ethnic": {
-        "desc": "Sarees, Sherwanis, Lehengas, Zari & Silk Wear",
-        "base_rate": 180.0,
-        "cost_per_kg": 85.0,
+    "Soft Toys": {
+        "desc": "Plushies, Stuffed Animals, Large & Electronic Toys",
+        "base_rate": 110.0,
+        "cost_per_kg": 50.0,
         "unit": "piece",
         "items": [
-            {"name": "Sarees, Sherwanis, Lehengas & Silk Kurta", "unit": "piece", "rate_mult": 1.0, "note": "Delicate zari/silk care"}
+            {"name": "Standard Plush Toy", "unit": "piece", "rate_mult": 1.0, "note": ""},
+            {"name": "Large / Delicate / Electronic Toy", "unit": "piece", "rate_mult": 1.35, "note": "Specialist surface/solvent care"}
         ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M44 16 C44 11, 50 11, 50 16 C50 19, 47 21, 47 24 L26 33 L68 33 L47 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 33 L33 48 Q45 54 57 48 L55 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M56 33 L34 62 Q30 85 36 112 L28 142 L64 142 L68 116 L76 110 L62 33 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 33 L68 116 M34 62 L58 84 M33 78 L60 98" fill="none" stroke="#0F1E36" stroke-width="1.8" stroke-linecap="round"/><path d="M111 16 C111 11, 117 11, 117 16 C117 19, 114 21, 114 24 L96 32 L132 32 L114 24" fill="none" stroke="#0F1E36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M105 28 L123 28 L125 34 L103 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M103 34 L88 42 L84 96 L92 98 L96 58 L94 134 Q114 138 134 134 L132 58 L136 98 L144 96 L140 42 L125 34 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><line x1="114" y1="34" x2="114" y2="136" stroke="#0F1E36" stroke-width="2.2"/><circle cx="117" cy="48" r="2" fill="#0F1E36"/><circle cx="117" cy="62" r="2" fill="#0F1E36"/><circle cx="117" cy="76" r="2" fill="#0F1E36"/></svg>'
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><circle cx="52" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="108" cy="36" r="13" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5"/><circle cx="80" cy="56" r="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="80" cy="102" rx="28" ry="26" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.6"/><ellipse cx="44" cy="92" rx="11" ry="18" transform="rotate(30 44 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="116" cy="92" rx="11" ry="18" transform="rotate(-30 116 92)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="56" cy="124" rx="13" ry="16" transform="rotate(-15 56 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><ellipse cx="104" cy="124" rx="13" ry="16" transform="rotate(15 104 124)" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4"/><circle cx="71" cy="52" r="3" fill="#0F1E36"/><circle cx="89" cy="52" r="3" fill="#0F1E36"/></svg>'
+    },
+    "Bags": {
+        "desc": "Backpacks, Handbags, Duffel & Laptop Bags",
+        "base_rate": 160.0,
+        "cost_per_kg": 75.0,
+        "unit": "piece",
+        "items": [
+            {"name": "Backpack / Handbag / Laptop Bag", "unit": "piece", "rate_mult": 1.0, "note": ""}
+        ],
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M36 42 C36 30, 52 30, 52 42" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M22 58 C22 38, 66 38, 66 58 L70 118 Q44 124 18 118 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/><rect x="26" y="76" width="36" height="36" rx="5" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.2"/><path d="M100 66 C102 28, 124 28, 134 68" fill="none" stroke="#0F1E36" stroke-width="2.4"/><path d="M90 66 Q114 78 138 66 L146 112 Q116 124 84 112 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+    },
+    "Shoes": {
+        "desc": "Sneakers, Leather Shoes & Sports Footwear",
+        "base_rate": 140.0,
+        "cost_per_kg": 65.0,
+        "unit": "pair",
+        "items": [
+            {"name": "Sneakers / Leather / Sports Footwear", "unit": "pair", "rate_mult": 1.0, "note": ""}
+        ],
+        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M26 78 L34 62 L52 68 L74 82 Q78 86 76 92 L26 92 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 86 L20 70 L38 76 L62 90 Q66 94 64 102 L12 102 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M98 78 L108 62 L124 68 L146 80 Q150 84 148 90 L98 90 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M84 88 L94 70 L112 76 L136 88 Q140 92 138 100 L96 100 L96 96 L84 96 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/></svg>'
     },
     "Institutional": {
         "desc": "Hotels, Towels, Linens, Uniforms & Blazers",
@@ -448,20 +451,9 @@ CATEGORY_CATALOG = {
             {"name": "Coats, Blazers & Uniform Jackets", "unit": "piece", "rate_mult": 1.6, "note": "Structured jacket care"}
         ],
         "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><g stroke="#0F1E36" stroke-width="2.5" fill="#FFFFFF"><rect x="28" y="30" width="104" height="24" rx="10"/><rect x="28" y="54" width="104" height="24" rx="10"/><rect x="28" y="78" width="104" height="24" rx="10"/><rect x="28" y="102" width="104" height="24" rx="10"/></g><g stroke="#0F1E36" stroke-width="2"><line x1="46" y1="30" x2="46" y2="126"/><line x1="55" y1="30" x2="55" y2="126"/><line x1="64" y1="30" x2="64" y2="126"/></g></svg>'
-    },
-    "Shoes": {
-        "desc": "Sneakers, Leather Shoes & Sports Footwear",
-        "base_rate": 140.0,
-        "cost_per_kg": 65.0,
-        "unit": "pair",
-        "items": [
-            {"name": "Sneakers / Leather / Sports Footwear", "unit": "pair", "rate_mult": 1.0, "note": ""}
-        ],
-        "sketch_svg": '<svg viewBox="0 0 160 160" width="72" height="72" xmlns="http://www.w3.org/2000/svg"><path d="M26 78 L34 62 L52 68 L74 82 Q78 86 76 92 L26 92 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 86 L20 70 L38 76 L62 90 Q66 94 64 102 L12 102 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/><path d="M98 78 L108 62 L124 68 L146 80 Q150 84 148 90 L98 90 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.1" stroke-linejoin="round"/><path d="M84 88 L94 70 L112 76 L136 88 Q140 92 138 100 L96 100 L96 96 L84 96 Z" fill="#FFFFFF" stroke="#0F1E36" stroke-width="2.4" stroke-linejoin="round"/></svg>'
     }
 }
 
-# Category-Level Default Matrix
 CATEGORY_DEFAULT_AVAILABILITY = {
     "Soft Toys": {
         "allowed": {"Dry Cleaning": True, "Wash & Fold": True, "Wash & Iron": False, "Ironing": False, "Steam Ironing": False},
@@ -497,7 +489,6 @@ CATEGORY_DEFAULT_AVAILABILITY = {
     }
 }
 
-# Item-Level Strict Overrides
 ITEM_LEVEL_OVERRIDES = {
     ("Beddings", "Blankets, Quilts, Comforters & Heavy Duvets"): {
         "allowed": {"Dry Cleaning": True, "Wash & Fold": True, "Wash & Iron": False, "Ironing": False, "Steam Ironing": False},
@@ -543,7 +534,6 @@ ORDERS_COLUMNS = [
     "PickupType", "OfferApplied", "DeliveryDate", "PaymentStatus"
 ]
 
-# Columns included when exporting Orders to Excel (PickupType and OfferApplied excluded)
 EXPORT_ORDERS_COLUMNS = [
     c for c in ORDERS_COLUMNS if c not in ("PickupType", "OfferApplied")
 ]
@@ -564,9 +554,9 @@ SCHEMA_MAP = {
 }
 
 # ---------------------------------------------------------
-# GOOGLE SHEETS CONNECTION & STORAGE ADAPTER (WITH FALLBACK)
+# CACHED GOOGLE SHEETS / EXCEL STORAGE ENGINE (FAST IN-MEMORY)
 # ---------------------------------------------------------
-@st.cache_resource(ttl=300)
+@st.cache_resource(ttl=600)
 def get_gsheet_spreadsheet():
     try:
         if "gcp_service_account" in st.secrets and "gsheets" in st.secrets:
@@ -605,7 +595,8 @@ def init_local_excel():
             for s_name, cols in SCHEMA_MAP.items():
                 pd.DataFrame(columns=cols).to_excel(writer, sheet_name=s_name, index=False)
 
-def load_sheet(sheet_name):
+@st.cache_data(ttl=60, show_spinner=False)
+def _cached_read_sheet(sheet_name):
     cols = SCHEMA_MAP[sheet_name]
     spreadsheet = get_gsheet_spreadsheet()
     if spreadsheet is not None:
@@ -621,8 +612,7 @@ def load_sheet(sheet_name):
                 if c not in df.columns:
                     df[c] = ""
             return df[cols].astype(str)
-        except Exception as e:
-            st.error(f"Error reading Google Sheet '{sheet_name}': {e}")
+        except Exception:
             return pd.DataFrame(columns=cols)
 
     init_local_excel()
@@ -634,6 +624,9 @@ def load_sheet(sheet_name):
         return df[cols]
     except Exception:
         return pd.DataFrame(columns=cols)
+
+def load_sheet(sheet_name):
+    return _cached_read_sheet(sheet_name).copy()
 
 def save_sheet(df, sheet_name):
     cols = SCHEMA_MAP[sheet_name]
@@ -650,22 +643,24 @@ def save_sheet(df, sheet_name):
             ws.clear()
             payload = [cols] + clean_df.values.tolist()
             ws.update(payload, value_input_option="USER_ENTERED")
+            _cached_read_sheet.clear()
             return True
         except Exception as e:
             st.error(f"Error updating Google Sheet '{sheet_name}': {e}")
             st.stop()
 
     init_local_excel()
-    all_data = {s: load_sheet(s) for s in SCHEMA_MAP}
+    all_data = {s: _cached_read_sheet(s).copy() for s in SCHEMA_MAP}
     all_data[sheet_name] = clean_df
     for _ in range(5):
         try:
             with pd.ExcelWriter(EXCEL_FALLBACK_FILE, engine="openpyxl") as writer:
                 for s_name, s_df in all_data.items():
                     s_df.to_excel(writer, sheet_name=s_name, index=False)
+            _cached_read_sheet.clear()
             return True
         except PermissionError:
-            pytime.sleep(0.5)
+            pytime.sleep(0.3)
     st.error("⚠️ Local Excel file is open. Please close Excel and retry.")
     st.stop()
 
@@ -677,6 +672,7 @@ def append_row(sheet_name, row_dict):
             ws = ensure_worksheet(spreadsheet, sheet_name)
             row_values = [str(row_dict.get(c, "")) for c in cols]
             ws.append_row(row_values, value_input_option="USER_ENTERED")
+            _cached_read_sheet.clear()
             return True
         except Exception as e:
             st.error(f"Error saving to Google Sheet '{sheet_name}': {e}")
@@ -694,7 +690,7 @@ def parse_safe_stage_index(raw_val):
     return min(max(0, idx), len(TRACKING_STAGES) - 1)
 
 # ---------------------------------------------------------
-# DATA-DRIVEN SERVICE AVAILABILITY & PRICING ENGINE
+# DATA-DRIVEN SERVICE AVAILABILITY & PRICING ENGINE (O(1) LOOKUP)
 # ---------------------------------------------------------
 def build_default_availability_and_pricing():
     avail_rows = []
@@ -727,6 +723,30 @@ def build_default_availability_and_pricing():
                 })
     return pd.DataFrame(avail_rows), pd.DataFrame(price_rows)
 
+def _rebuild_rule_lookup_dict(avail_df, price_df):
+    price_map = {}
+    for _, prow in price_df.iterrows():
+        key = (str(prow["Product"]), str(prow["Item"]), str(prow["Service"]))
+        unit = str(prow["Unit"]).strip() or "kg"
+        try:
+            rt = float(prow["Rate"]) if str(prow["Rate"]).strip() else 0.0
+            cst = float(prow["Cost"]) if str(prow["Cost"]).strip() else 0.0
+        except ValueError:
+            rt, cst = 0.0, 0.0
+        price_map[key] = (rt, cst, unit)
+
+    rules = {}
+    for _, arow in avail_df.iterrows():
+        key = (str(arow["Product"]), str(arow["Item"]), str(arow["Service"]))
+        allowed = str(arow["Allowed"]).strip().upper() == "Y"
+        reason = str(arow["Reason"]).strip() or "Unavailable for this item."
+        rt, cst, unit = price_map.get(key, (0.0, 0.0, "kg"))
+        if allowed and rt <= 0:
+            rules[key] = (False, "Pricing not set for this service.", 0.0, 0.0, unit)
+        else:
+            rules[key] = (allowed, reason, rt, cst, unit)
+    st.session_state.rule_lookup = rules
+
 def get_availability_and_pricing():
     if "avail_df" not in st.session_state or "price_df" not in st.session_state:
         avail_df = load_sheet("ServiceAvailability")
@@ -740,40 +760,19 @@ def get_availability_and_pricing():
             save_sheet(price_df, "PricingMatrix")
         st.session_state.avail_df = avail_df
         st.session_state.price_df = price_df
+        _rebuild_rule_lookup_dict(avail_df, price_df)
+    elif "rule_lookup" not in st.session_state:
+        _rebuild_rule_lookup_dict(st.session_state.avail_df, st.session_state.price_df)
     return st.session_state.avail_df, st.session_state.price_df
 
 def check_service_rule(product, item, service):
-    avail_df, price_df = get_availability_and_pricing()
-    match = avail_df[
-        (avail_df["Product"] == product) &
-        (avail_df["Item"] == item) &
-        (avail_df["Service"] == service)
-    ]
-    if match.empty:
-        return False, "Service not configured for this item.", 0.0, 0.0, "kg"
-    row = match.iloc[0]
-    allowed = str(row["Allowed"]).strip().upper() == "Y"
-    reason = str(row["Reason"]).strip() or "Unavailable for this item."
-    p_match = price_df[
-        (price_df["Product"] == product) &
-        (price_df["Item"] == item) &
-        (price_df["Service"] == service)
-    ]
-    rate, cost, unit = 0.0, 0.0, "kg"
-    if not p_match.empty:
-        prow = p_match.iloc[0]
-        unit = str(prow["Unit"]).strip() or "kg"
-        try:
-            rate = float(prow["Rate"]) if str(prow["Rate"]).strip() else 0.0
-            cost = float(prow["Cost"]) if str(prow["Cost"]).strip() else 0.0
-        except ValueError:
-            rate, cost = 0.0, 0.0
-    if allowed and rate <= 0:
-        return False, "Pricing not set for this service.", 0.0, 0.0, unit
-    return allowed, reason, rate, cost, unit
+    get_availability_and_pricing()
+    return st.session_state.rule_lookup.get(
+        (product, item, service),
+        (False, "Service not configured for this item.", 0.0, 0.0, "kg")
+    )
 
 def validate_and_prune_cart():
-    """Validates every cart line against live availability rules; flags & removes disabled lines."""
     if not st.session_state.cart:
         return []
     valid_cart = []
@@ -797,7 +796,6 @@ def validate_and_prune_cart():
     return removed_notices
 
 def validate_active_coupon(subtotal):
-    """Re-validates active coupon whenever cart changes; clears & returns message if invalid."""
     code = st.session_state.applied_coupon
     if not code:
         return None
@@ -814,7 +812,7 @@ def validate_active_coupon(subtotal):
     return None
 
 # ---------------------------------------------------------
-# 3. GREETING, BRANDED LOADER (BUSY/SCREEN/GO), QR & PDF HELPERS
+# 3. GREETING, BRANDED LOADER, QR & PDF HELPERS
 # ---------------------------------------------------------
 def get_time_greeting(user_name=None):
     hour = datetime.now().hour
@@ -833,7 +831,7 @@ def render_washing_machine_loader():
     st.markdown('<div class="wm-container"><div class="wm-body"><div class="wm-top-bar"><div class="wm-dot"></div><div class="wm-dot"></div></div><div class="wm-drum"><div class="wm-clothes"></div><div class="wm-clothes-2"></div></div></div><div><div style="font-weight:700; color:#0A2E52; font-size:14px;">WashWave Freshness Engine Active</div><div style="color:#64748B; font-size:12px;">Spinning up clean, crisp fabric care...</div></div></div>', unsafe_allow_html=True)
 
 def render_fullscreen_nav_loader(message="Loading next screen..."):
-    """Full-screen branded loader reusing the existing WashWave logo & spinning drum."""
+    """Non-blocking CSS-timed branded overlay reusing WashWave logo & spinning drum."""
     logo_svg = '<svg width="96" height="82" viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg"><circle cx="120" cy="86" r="74" fill="#E0F7FA" stroke="#0A2E52" stroke-width="7"/><path d="M55 100 C78 45, 145 40, 180 85 C155 122, 92 138, 55 100 Z" fill="#18B4C4"/><path d="M92 68 L120 55 L148 68 L138 84 L129 79 L129 108 L111 108 L111 79 L102 84 Z" fill="#8CE051" stroke="#0A2E52" stroke-width="4"/><path d="M120 138 C106 138, 98 148, 120 176 C142 148, 134 138, 120 138 Z" fill="#18B4C4" stroke="#0A2E52" stroke-width="4"/><circle cx="120" cy="150" r="6" fill="#FFFFFF"/></svg>'
     st.markdown(f"""
         <div class="ww-nav-overlay" role="status" aria-live="polite">
@@ -860,6 +858,7 @@ def validate_mobile(mobile):
 def validate_email(email):
     return bool(re.match(r"^[\w\.-]+@[\w\.-]+\.\w{2,6}$", email.strip()))
 
+@st.cache_data(show_spinner=False)
 def generate_upi_qr(amount_inr, note_ref):
     locked_amount = f"{float(amount_inr):.2f}"
     upi_uri = (
@@ -877,6 +876,7 @@ def generate_upi_qr(amount_inr, note_ref):
     img.save(buf, format="PNG")
     return buf.getvalue()
 
+@st.cache_data(show_spinner=False)
 def generate_pdf_invoice(order_row, user_row, items_summary):
     pdf = FPDF()
     pdf.add_page()
@@ -980,7 +980,7 @@ defaults = {
     "home_tab": "Services Available",
     "login_tab": "New Customer Signup",
     "admin_tab": "Update Order Tracking Stage",
-    "dash_cat_tab": "All",
+    "dash_cat_tab": "Daily Wear",
     "area_verified": False,
     "verified_area": "",
     "user": None,
@@ -996,9 +996,6 @@ for k, v in defaults.items():
         st.session_state[k] = v
 
 def go_to(page_name, label=None):
-    """Triggers branded navigation loader and switches top-level page."""
-    if st.session_state.nav_busy:
-        return
     st.session_state.nav_busy = True
     st.session_state.nav_error = None
     st.session_state.nav_message = label or f"Opening {page_name}..."
@@ -1006,9 +1003,6 @@ def go_to(page_name, label=None):
     st.rerun()
 
 def switch_tab(state_key, new_value, label=None):
-    """Triggers branded navigation loader for state-driven tab changes."""
-    if st.session_state.nav_busy:
-        return
     if st.session_state.get(state_key) == new_value:
         return
     st.session_state.nav_busy = True
@@ -1018,7 +1012,6 @@ def switch_tab(state_key, new_value, label=None):
     st.rerun()
 
 def render_state_tabs(options, state_key, key_prefix):
-    """Renders accessible, state-driven tab buttons so every switch triggers the branded loader."""
     current = st.session_state.get(state_key, options[0])
     if current not in options:
         current = options[0]
@@ -1031,8 +1024,7 @@ def render_state_tabs(options, state_key, key_prefix):
                 opt,
                 key=f"{key_prefix}_{idx}",
                 type="primary" if is_active else "secondary",
-                use_container_width=True,
-                disabled=st.session_state.nav_busy
+                use_container_width=True
             ):
                 switch_tab(state_key, opt, label=f"Loading {opt}...")
     st.write("")
@@ -1066,26 +1058,25 @@ def render_brand_header(large_home=False):
 
 with st.sidebar:
     st.markdown("### 🌊 WashWave Menu")
-    nav_disabled = st.session_state.nav_busy
-    if st.button("🏠 Home & Area Availability", use_container_width=True, disabled=nav_disabled):
+    if st.button("🏠 Home & Area Availability", use_container_width=True):
         go_to("Home", "Loading Home & Area Availability...")
 
     if st.session_state.user is None:
-        if st.button("🔐 Signup / Login", use_container_width=True, disabled=nav_disabled):
+        if st.button("🔐 Signup / Login", use_container_width=True):
             go_to("Login", "Opening Customer Login...")
     else:
         u = st.session_state.user
         st.success(f"👤 **{u['Name']}** (`{u['CustomerID']}`)")
         cart_badge = len(st.session_state.cart)
-        if st.button(f"🛒 Book Laundry ({cart_badge} in Basket)", use_container_width=True, disabled=nav_disabled):
+        if st.button(f"🛒 Book Laundry ({cart_badge} in Basket)", use_container_width=True):
             go_to("Dashboard", "Loading Laundry Booking...")
-        if st.button("📍 Order Tracking", use_container_width=True, disabled=nav_disabled):
+        if st.button("📍 Order Tracking", use_container_width=True):
             go_to("Tracking", "Fetching Live Order Tracking...")
-        if st.button("🧾 PDF Invoices & Payments", use_container_width=True, disabled=nav_disabled):
+        if st.button("🧾 PDF Invoices & Payments", use_container_width=True):
             go_to("Invoices", "Loading Invoices & Payments...")
-        if st.button("⭐ Feedback, Rewash & Support", use_container_width=True, disabled=nav_disabled):
+        if st.button("⭐ Feedback, Rewash & Support", use_container_width=True):
             go_to("Support", "Loading Support Center...")
-        if st.button("🚪 Logout", use_container_width=True, disabled=nav_disabled):
+        if st.button("🚪 Logout", use_container_width=True):
             st.session_state.user = None
             st.session_state.cart = []
             st.session_state.last_removed_line = None
@@ -1095,7 +1086,7 @@ with st.sidebar:
             go_to("Home", "Signing out safely...")
 
     st.divider()
-    if st.button("🛠️ Admin Panel", use_container_width=True, disabled=nav_disabled):
+    if st.button("🛠️ Admin Panel", use_container_width=True):
         go_to("Admin", "Opening Admin & Operations Panel...")
 
 # ---------------------------------------------------------
@@ -1254,7 +1245,6 @@ def find_cart_line_index(category, item, service):
     return -1
 
 def upsert_cart_line(category, item, service, qty, rate, cost, unit):
-    """Creates or updates a single (item + service) cart line. Qty <= 0 removes with Undo."""
     idx = find_cart_line_index(category, item, service)
     if qty <= 0:
         if idx != -1:
@@ -1282,21 +1272,14 @@ def upsert_cart_line(category, item, service, qty, rate, cost, unit):
         })
 
 # ---------------------------------------------------------
-# 9. PAGE 3: MAIN INTERFACE (AVAILABILITY MATRIX + LIVE CART)
+# 9. PAGE 3: MAIN INTERFACE (ISOLATED FRAGMENT FOR INSTANT CART UPDATES)
 # ---------------------------------------------------------
-def page_dashboard():
-    render_brand_header()
-    user = st.session_state.user
-    if not user:
-        go_to("Login", "Redirecting to Login...")
-        return
-
-    # Validate cart lines against current admin availability rules
+@st.fragment
+def render_booking_workspace(user):
     pruned_notices = validate_and_prune_cart()
     for msg in pruned_notices:
         st.warning(f"⚠️ {msg}")
 
-    # Undo banner for recently removed cart item
     if st.session_state.last_removed_line:
         rem = st.session_state.last_removed_line
         u1, u2 = st.columns([4, 1], vertical_alignment="center")
@@ -1308,7 +1291,7 @@ def page_dashboard():
                 if allowed:
                     upsert_cart_line(rem["category"], rem["item"], rem["service"], rem["qty_kg"], rate, cost, unit)
                 st.session_state.last_removed_line = None
-                st.rerun()
+                st.rerun(scope="fragment")
 
     if st.session_state.booking_step == "select":
         left_catalog, right_summary = st.columns([1.65, 1.0], gap="large")
@@ -1317,15 +1300,14 @@ def page_dashboard():
             st.subheader("1. Select Product Category, Item & Service")
             st.caption("🚚 **FREE Doorstep Pickup & Delivery** • ⏱️ **Next-Day Delivery** • ⚡ **Live Cart Sync**")
 
-            # State-driven product category tabs (every switch triggers branded loader)
             all_cat_names = list(CATEGORY_CATALOG.keys())
-            cat_tab_options = ["All"] + all_cat_names
+            cat_tab_options = all_cat_names + ["All"]
             st.markdown("**Product Category Tabs**")
             t_row1 = cat_tab_options[:5]
             t_row2 = cat_tab_options[5:]
-            curr_cat_tab = st.session_state.get("dash_cat_tab", "All")
+            curr_cat_tab = st.session_state.get("dash_cat_tab", "Daily Wear")
             if curr_cat_tab not in cat_tab_options:
-                curr_cat_tab = "All"
+                curr_cat_tab = "Daily Wear"
 
             c_r1 = st.columns(len(t_row1))
             for i, cname in enumerate(t_row1):
@@ -1334,8 +1316,7 @@ def page_dashboard():
                         cname,
                         key=f"cat_tab_r1_{cname}",
                         type="primary" if curr_cat_tab == cname else "secondary",
-                        use_container_width=True,
-                        disabled=st.session_state.nav_busy
+                        use_container_width=True
                     ):
                         switch_tab("dash_cat_tab", cname, label=f"Loading {cname} category...")
 
@@ -1346,8 +1327,7 @@ def page_dashboard():
                         cname,
                         key=f"cat_tab_r2_{cname}",
                         type="primary" if curr_cat_tab == cname else "secondary",
-                        use_container_width=True,
-                        disabled=st.session_state.nav_busy
+                        use_container_width=True
                     ):
                         switch_tab("dash_cat_tab", cname, label=f"Loading {cname} category...")
 
@@ -1372,7 +1352,6 @@ def page_dashboard():
                         st.markdown(f'<div class="row-cat-title">{cat_name}</div>', unsafe_allow_html=True)
                         st.markdown(f'<div class="row-cat-desc">{meta["desc"]}</div>', unsafe_allow_html=True)
 
-                        # Item selector (handles item-level overrides)
                         if len(item_names) > 1:
                             chosen_item = st.selectbox(
                                 f"Select {cat_name} item type",
@@ -1387,7 +1366,6 @@ def page_dashboard():
                             st.session_state[item_state_key] = chosen_item
                             st.caption(f"Item: **{chosen_item}**")
 
-                        # Evaluate all 5 services for (cat_name, chosen_item)
                         srv_eval = {}
                         valid_services = []
                         for srv in ALL_SERVICES:
@@ -1396,7 +1374,6 @@ def page_dashboard():
                             if ok:
                                 valid_services.append(srv)
 
-                        # Auto-reset invalid service or pre-select when only 1 service is valid
                         prev_srv = st.session_state.get(srv_state_key)
                         if len(valid_services) == 1:
                             st.session_state[srv_state_key] = valid_services[0]
@@ -1406,7 +1383,6 @@ def page_dashboard():
                                 st.info(f"ℹ️ Service reset from **{prev_srv}**: {bad_reason}")
                             st.session_state[srv_state_key] = valid_services[0] if valid_services else None
 
-                        # Render all 5 services: enabled buttons + visibly disabled cards with reasons
                         s_cols = st.columns(5)
                         for s_idx, srv in enumerate(ALL_SERVICES):
                             ok, rsn, rt, cst, unt = srv_eval[srv]
@@ -1420,7 +1396,7 @@ def page_dashboard():
                                         use_container_width=True
                                     ):
                                         st.session_state[srv_state_key] = srv
-                                        st.rerun()
+                                        st.rerun(scope="fragment")
                                 else:
                                     st.markdown(
                                         f'<div class="srv-disabled-pill">'
@@ -1430,7 +1406,6 @@ def page_dashboard():
                                         unsafe_allow_html=True
                                     )
 
-                        # Live Cart Binding for the active (category, item, service)
                         active_srv = st.session_state.get(srv_state_key)
                         if not valid_services or not active_srv:
                             st.error("No services are currently enabled for this item.")
@@ -1467,7 +1442,6 @@ def page_dashboard():
                                         st.session_state.last_removed_line = None
                                         st.rerun()
                                 else:
-                                    # Live quantity control (- / input / +) bound directly to the cart line
                                     q_minus, q_num, q_plus = st.columns([0.9, 1.8, 0.9], vertical_alignment="center")
                                     with q_minus:
                                         if st.button("−", key=f"dec_{cat_name}_{chosen_item}_{active_srv}", use_container_width=True):
@@ -1478,7 +1452,7 @@ def page_dashboard():
                                                 cat_name, chosen_item, active_srv,
                                                 new_q, active_rate, active_cost, active_unit
                                             )
-                                            st.rerun()
+                                            st.rerun() if new_q == 0 else st.rerun(scope="fragment")
                                     with q_num:
                                         if active_unit in ("piece", "pair"):
                                             typed_q = st.number_input(
@@ -1505,7 +1479,7 @@ def page_dashboard():
                                                 cat_name, chosen_item, active_srv,
                                                 typed_q, active_rate, active_cost, active_unit
                                             )
-                                            st.rerun()
+                                            st.rerun() if float(typed_q) == 0 else st.rerun(scope="fragment")
                                     with q_plus:
                                         if st.button("＋", key=f"inc_{cat_name}_{chosen_item}_{active_srv}", use_container_width=True):
                                             new_q = min(max_val, round(in_cart_qty + step_val, 2))
@@ -1513,7 +1487,7 @@ def page_dashboard():
                                                 cat_name, chosen_item, active_srv,
                                                 new_q, active_rate, active_cost, active_unit
                                             )
-                                            st.rerun()
+                                            st.rerun(scope="fragment")
 
             st.divider()
             st.markdown("#### 2. Confirm Pickup Details")
@@ -1558,12 +1532,12 @@ def page_dashboard():
                         with cm:
                             if st.button("−", key=f"cart_dec_{i}", use_container_width=True):
                                 nxt = round(line["qty_kg"] - step_v, 2)
+                                final_q = 0 if nxt < min_v else nxt
                                 upsert_cart_line(
                                     line["category"], line["item"], line["service"],
-                                    0 if nxt < min_v else nxt,
-                                    line["rate_per_kg"], line["cost_per_kg"], u_lbl
+                                    final_q, line["rate_per_kg"], line["cost_per_kg"], u_lbl
                                 )
-                                st.rerun()
+                                st.rerun() if final_q == 0 else st.rerun(scope="fragment")
                         with cv:
                             st.markdown(f"<div style='text-align:center;font-weight:700;'>{line['qty_kg']}</div>", unsafe_allow_html=True)
                         with cp:
@@ -1573,7 +1547,7 @@ def page_dashboard():
                                     round(line["qty_kg"] + step_v, 2),
                                     line["rate_per_kg"], line["cost_per_kg"], u_lbl
                                 )
-                                st.rerun()
+                                st.rerun(scope="fragment")
                     with c_del:
                         if st.button("✕", key=f"del_cart_{i}", help="Remove item"):
                             upsert_cart_line(
@@ -1585,7 +1559,6 @@ def page_dashboard():
                     cart_subtotal += line["line_total"]
                     st.divider()
 
-                # Live coupon re-validation + live GST & Total breakdown
                 coupon_msg = validate_active_coupon(cart_subtotal)
                 if coupon_msg:
                     st.warning(f"🎟️ {coupon_msg}")
@@ -1619,9 +1592,6 @@ def page_dashboard():
                     st.rerun()
             st.markdown('</div>', unsafe_allow_html=True)
 
-    # -----------------------------------------------------
-    # STEP 2: PROMO CODES, PAYMENT & CELEBRATION ANIMATION
-    # -----------------------------------------------------
     elif st.session_state.booking_step == "checkout":
         st.subheader("Step 2: Apply Promo Offer & Complete Payment")
 
@@ -1731,7 +1701,7 @@ def page_dashboard():
                             st.error("Usage limit reached for this promo code.")
                         else:
                             st.session_state.applied_coupon = c_up
-                            st.rerun()
+                            st.rerun(scope="fragment")
 
         with right_pay:
             st.markdown("#### 💳 Payment Options")
@@ -1754,7 +1724,6 @@ def page_dashboard():
 
             st.divider()
             if st.button("✅ Place Order", type="primary", use_container_width=True):
-                # Final logic-layer validation before committing order
                 pruned_now = validate_and_prune_cart()
                 if pruned_now:
                     for m in pruned_now:
@@ -1817,6 +1786,14 @@ def page_dashboard():
                 st.rerun()
             st.markdown('</div>', unsafe_allow_html=True)
 
+def page_dashboard():
+    render_brand_header()
+    user = st.session_state.user
+    if not user:
+        go_to("Login", "Redirecting to Login...")
+        return
+    render_booking_workspace(user)
+
 # ---------------------------------------------------------
 # 10. PAGE 4: 5-STAGE TIMELINE ORDER TRACKING
 # ---------------------------------------------------------
@@ -1866,7 +1843,6 @@ def page_tracking():
     timeline_html += '</div>'
     st.markdown(timeline_html, unsafe_allow_html=True)
 
-    # Show itemized services for tracked order
     if not meta_match.empty and meta_match.iloc[0]["ItemsJSON"]:
         st.markdown("#### Order Items & Selected Services")
         for seg in meta_match.iloc[0]["ItemsJSON"].split(" | "):
@@ -2082,7 +2058,6 @@ def page_admin():
                     st.success(f"Order #{sel_oid} updated to **{new_stage_label}** (OrderStatus: {ord_stat}).")
                     st.rerun()
 
-            # Show line-item service details for the selected order in Admin
             if not m_idx.empty and m_idx.iloc[0]["ItemsJSON"]:
                 st.markdown("#### Line Items & Services on Selected Order")
                 for seg in m_idx.iloc[0]["ItemsJSON"].split(" | "):
@@ -2136,7 +2111,6 @@ def page_admin():
                         "Allowed": "Y" if is_on else "N",
                         "Reason": "" if is_on else reason_txt.strip()
                     })
-                    # Ensure newly enabled pairs have a default price if blank
                     p_mask = (
                         (updated_price_df["Product"] == prod) &
                         (updated_price_df["Item"] == itm) &
@@ -2158,6 +2132,7 @@ def page_admin():
             new_avail_df = pd.DataFrame(updated_rows)
             st.session_state.avail_df = new_avail_df
             st.session_state.price_df = updated_price_df
+            _rebuild_rule_lookup_dict(new_avail_df, updated_price_df)
             save_sheet(new_avail_df, "ServiceAvailability")
             save_sheet(updated_price_df, "PricingMatrix")
             validate_and_prune_cart()
@@ -2197,6 +2172,7 @@ def page_admin():
                 merged_price.loc[mask, "Rate"] = str(erow["Rate"]).strip()
                 merged_price.loc[mask, "Cost"] = str(erow["Cost"]).strip()
             st.session_state.price_df = merged_price
+            _rebuild_rule_lookup_dict(avail_df, merged_price)
             save_sheet(merged_price, "PricingMatrix")
             validate_and_prune_cart()
             st.success("Item × Service rates updated!")
@@ -2211,7 +2187,7 @@ def page_admin():
         st.dataframe(fb_df, use_container_width=True)
 
 # ---------------------------------------------------------
-# 14. MAIN ROUTER WITH BRANDED NAVIGATION LOADER & ERROR RECOVERY
+# 14. MAIN ROUTER WITH NON-BLOCKING BRANDED LOADER
 # ---------------------------------------------------------
 routes = {
     "Home": page_home,
@@ -2230,11 +2206,9 @@ if st.session_state.nav_error:
         st.session_state.nav_busy = True
         st.rerun()
 else:
-    loader_slot = st.empty()
-    is_transitioning = st.session_state.nav_busy
-    if is_transitioning:
-        with loader_slot.container():
-            render_fullscreen_nav_loader(st.session_state.nav_message)
+    if st.session_state.nav_busy:
+        render_fullscreen_nav_loader(st.session_state.nav_message)
+        st.session_state.nav_busy = False
 
     try:
         st.markdown('<div class="ww-content-ready">', unsafe_allow_html=True)
@@ -2246,8 +2220,3 @@ else:
         if st.button("🔄 Retry View", type="primary"):
             st.session_state.nav_error = None
             st.rerun()
-    finally:
-        if is_transitioning:
-            pytime.sleep(0.4)
-            loader_slot.empty()
-            st.session_state.nav_busy = False
