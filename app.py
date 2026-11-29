@@ -202,7 +202,7 @@ st.markdown("""
         100% { transform: rotate(360deg); }
     }
 
-    /* Non-blocking GPU Branded Navigation Loader Overlay (0.42s smooth crossfade) */
+    /* Non-blocking GPU Branded Navigation Loader Overlay (0.45s smooth crossfade) */
     .ww-nav-overlay {
         position: fixed;
         inset: 0;
@@ -531,12 +531,10 @@ ORDERS_COLUMNS = [
     "OrderID", "OrderDate", "CustomerID", "ServiceName", "Category",
     "Area", "Quantity_KG", "Price_Per_KG", "Discount_%", "Cost_Per_KG",
     "OrderAmount", "VariableCost", "GrossProfit", "OrderStatus",
-    "PickupType", "OfferApplied", "DeliveryDate", "PaymentStatus"
+    "DeliveryDate", "PaymentStatus"
 ]
 
-EXPORT_ORDERS_COLUMNS = [
-    c for c in ORDERS_COLUMNS if c not in ("PickupType", "OfferApplied")
-]
+EXPORT_ORDERS_COLUMNS = ORDERS_COLUMNS
 
 USERS_COLUMNS = ["CustomerID", "Name", "Mobile", "Email", "Address", "Area", "CreatedAt"]
 TRACKING_META_COLUMNS = ["OrderID", "CustomerID", "ItemsJSON", "PickupSlot", "StageIndex", "DeliveryOTP", "PaymentMethod"]
@@ -554,7 +552,7 @@ SCHEMA_MAP = {
 }
 
 # ---------------------------------------------------------
-# CACHED GOOGLE SHEETS / EXCEL STORAGE ENGINE (FAST IN-MEMORY)
+# CACHED GOOGLE SHEETS / EXCEL STORAGE ENGINE (AUTO-MIGRATING)
 # ---------------------------------------------------------
 @st.cache_resource(ttl=600)
 def get_gsheet_spreadsheet():
@@ -608,10 +606,16 @@ def _cached_read_sheet(sheet_name):
             headers = records[0]
             rows = records[1:]
             df = pd.DataFrame(rows, columns=headers).fillna("")
+            # Auto-clean removed legacy columns (e.g., PickupType, OfferApplied) from Google Sheet
+            has_legacy_cols = any(h not in cols for h in headers if h)
             for c in cols:
                 if c not in df.columns:
                     df[c] = ""
-            return df[cols].astype(str)
+            clean_df = df[cols].astype(str)
+            if has_legacy_cols:
+                ws.clear()
+                ws.update([cols] + clean_df.values.tolist(), value_input_option="USER_ENTERED")
+            return clean_df
         except Exception:
             return pd.DataFrame(columns=cols)
 
@@ -923,7 +927,11 @@ def generate_pdf_invoice(order_row, user_row, items_summary):
 
     pdf.set_text_color(15, 23, 42)
     pdf.set_font("Helvetica", "", 9)
+    applied_coupon_tag = "No Offer"
     for item in items_summary.split(" | "):
+        if item.startswith("COUPON:"):
+            applied_coupon_tag = item.split(":", 1)[1]
+            continue
         parts = item.split("::")
         if len(parts) >= 5:
             cat_n, srv_n, q_v, r_v, amt_v = parts[:5]
@@ -943,11 +951,12 @@ def generate_pdf_invoice(order_row, user_row, items_summary):
     disc_amt = round(subtotal_val - taxable, 2)
     cgst = round(taxable * 0.09, 2)
     sgst = round(taxable * 0.09, 2)
+    offer_label = order_row.get("OfferApplied", applied_coupon_tag)
 
     totals = [
         ("Item Subtotal:", f"Rs. {subtotal_val:.2f}"),
         ("Doorstep Pickup & Delivery:", "FREE (Rs. 0.00)"),
-        (f"Offer Discount ({order_row['OfferApplied']} - {int(disc_pct)}%):", f"- Rs. {disc_amt:.2f}"),
+        (f"Offer Discount ({offer_label} - {int(disc_pct)}%):", f"- Rs. {disc_amt:.2f}"),
         ("CGST (9%):", f"Rs. {cgst:.2f}"),
         ("SGST (9%):", f"Rs. {sgst:.2f}"),
     ]
@@ -1693,10 +1702,11 @@ def render_booking_workspace(user):
                     elif subtotal < COUPONS[c_up]["min_order"]:
                         st.error(f"Minimum order of ₹{COUPONS[c_up]['min_order']} required.")
                     else:
-                        orders_df = load_sheet("Orders")
+                        meta_df = load_sheet("OrderMeta")
                         used = 0
-                        if not orders_df.empty:
-                            used = len(orders_df[(orders_df["CustomerID"] == user["CustomerID"]) & (orders_df["OfferApplied"] == c_up)])
+                        if not meta_df.empty:
+                            cust_meta = meta_df[meta_df["CustomerID"] == user["CustomerID"]]
+                            used = sum(1 for val in cust_meta["ItemsJSON"] if f"COUPON:{c_up}" in str(val))
                         if used >= COUPONS[c_up]["limit"]:
                             st.error("Usage limit reached for this promo code.")
                         else:
@@ -1755,8 +1765,6 @@ def render_booking_workspace(user):
                     "VariableCost": f"₹{total_var_cost:,.0f}",
                     "GrossProfit": f"₹{gross_profit:,.0f}",
                     "OrderStatus": "In Progress",
-                    "PickupType": "Doorstep Pickup & Delivery",
-                    "OfferApplied": offer_applied,
                     "DeliveryDate": str(p_info["delivery_date"]),
                     "PaymentStatus": pay_status
                 }
@@ -1766,6 +1774,9 @@ def render_booking_workspace(user):
                     f"{it['item']} ({it['category']})::{it['service']}::{it['qty_kg']}::{it['rate_per_kg']:.2f}::{it['line_total']:.2f}::{it.get('unit', 'kg')}"
                     for it in cart_items
                 ])
+                if offer_applied != "No Offer":
+                    items_serialized += f" | COUPON:{offer_applied}"
+
                 append_row("OrderMeta", {
                     "OrderID": order_id,
                     "CustomerID": user["CustomerID"],
@@ -1846,6 +1857,8 @@ def page_tracking():
     if not meta_match.empty and meta_match.iloc[0]["ItemsJSON"]:
         st.markdown("#### Order Items & Selected Services")
         for seg in meta_match.iloc[0]["ItemsJSON"].split(" | "):
+            if seg.startswith("COUPON:"):
+                continue
             parts = seg.split("::")
             if len(parts) >= 5:
                 u_lbl = parts[5] if len(parts) >= 6 else "kg"
@@ -1887,7 +1900,7 @@ def page_invoices():
 
     st.divider()
     st.subheader("Complete Order & Payment History")
-    display_cols = ["OrderID", "OrderDate", "ServiceName", "Category", "Quantity_KG", "OrderAmount", "OfferApplied", "DeliveryDate", "PaymentStatus", "OrderStatus"]
+    display_cols = ["OrderID", "OrderDate", "ServiceName", "Category", "Quantity_KG", "OrderAmount", "DeliveryDate", "PaymentStatus", "OrderStatus"]
     st.dataframe(my_orders[display_cols], use_container_width=True)
 
 # ---------------------------------------------------------
@@ -2061,6 +2074,8 @@ def page_admin():
             if not m_idx.empty and m_idx.iloc[0]["ItemsJSON"]:
                 st.markdown("#### Line Items & Services on Selected Order")
                 for seg in m_idx.iloc[0]["ItemsJSON"].split(" | "):
+                    if seg.startswith("COUPON:"):
+                        continue
                     parts = seg.split("::")
                     if len(parts) >= 5:
                         u_lbl = parts[5] if len(parts) >= 6 else "kg"
