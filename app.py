@@ -391,8 +391,7 @@ def get_gsheet_spreadsheet():
             sheet_url = st.secrets["gsheets"]["spreadsheet_url"]
             return client.open_by_url(sheet_url)
     except Exception as e:
-        pass
-        #st.warning(f"Google Sheets connection notice: {e}")
+        st.error(f"Exact error: {repr(e)}")
     return None
 
 def ensure_worksheet(spreadsheet, sheet_name):
