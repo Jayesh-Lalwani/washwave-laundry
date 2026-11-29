@@ -270,7 +270,7 @@ st.markdown("""
 # ---------------------------------------------------------
 EXCEL_FALLBACK_FILE = "washwave_database.xlsx"
 LOGO_FILE = "logo.png"
-MERCHANT_UPI_ID = "washwave.laundry@okaxis"
+MERCHANT_UPI_ID = "6353507838@ptyes"
 MERCHANT_NAME = "WashWave Laundry Services"
 
 SERVICEABLE_AREAS = [
