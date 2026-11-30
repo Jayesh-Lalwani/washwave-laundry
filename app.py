@@ -1986,7 +1986,7 @@ def render_booking_workspace(user):
                     "OrderAmount": f"₹{grand_total:,.2f}",
                     "VariableCost": f"₹{total_var_cost:,.0f}",
                     "GrossProfit": f"₹{gross_profit:,.0f}",
-                    "OrderStatus": "In Progress",
+                    "OrderStatus": "In Process",
                     "DeliveryDate": str(p_info["delivery_date"]),
                     "PaymentStatus": pay_status
                 }
