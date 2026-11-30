@@ -2263,7 +2263,7 @@ def page_admin():
                 if st.button("Save Status", type="primary", use_container_width=True):
                     new_s_idx = TRACKING_STAGES.index(new_stage_label)
                     is_delivered = (new_s_idx == len(TRACKING_STAGES) - 1)
-                    ord_stat = "Completed" if is_delivered else "In Progress"
+                    ord_stat = "Completed" if is_delivered else "In Process"
 
                     orders_df.loc[orders_df["OrderID"] == sel_oid, "OrderStatus"] = ord_stat
                     orders_df.loc[orders_df["OrderID"] == sel_oid, "PaymentStatus"] = new_pay
