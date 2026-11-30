@@ -2196,8 +2196,8 @@ def page_admin():
     render_brand_header()
     st.subheader("🛠️ WashWave Admin & Operations Panel")
 
-    pwd = st.text_input("Enter Admin Password", type="password", placeholder="Default: washwave123")
-    if pwd != "washwave123":
+    pwd = st.text_input("Enter Admin Password", type="password")
+    if pwd != "12Admin34":
         if pwd:
             st.error("Incorrect password.")
         return
