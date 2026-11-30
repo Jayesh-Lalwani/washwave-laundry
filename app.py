@@ -668,6 +668,7 @@ COUPONS = {
 
 TRACKING_STAGES = [
     "Order confirmed",
+    "Pending"
     "Pickup executive assigned",
     "In progress",
     "Out for delivery",
