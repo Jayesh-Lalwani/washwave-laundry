@@ -670,7 +670,7 @@ TRACKING_STAGES = [
     "Order confirmed",
     "Pending",
     "Pickup executive assigned",
-    "In progress",
+    "In process",
     "Out for delivery",
     "Delivered"
 ]
