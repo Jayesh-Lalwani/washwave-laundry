@@ -10,6 +10,8 @@ import qrcode
 from fpdf import FPDF
 import gspread
 from google.oauth2.service_account import Credentials
+from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
 
 # ---------------------------------------------------------
 # 1. PAGE CONFIG & CRISP WHITE CONTRAST THEME + GPU ANIMATIONS
@@ -679,7 +681,12 @@ ORDERS_COLUMNS = [
     "DeliveryDate", "PaymentStatus"
 ]
 
-EXPORT_ORDERS_COLUMNS = ORDERS_COLUMNS
+EXPORT_ORDERS_COLUMNS = [
+    "OrderID", "OrderDate", "CustomerID", "ServiceName", "Category",
+    "Area", "Quantity_KG", "Price_Per_KG", "Discount_%", "Cost_Per_KG",
+    "OrderAmount", "VariableCost", "GrossProfit", "OrderStatus",
+    "DeliveryDate", "PaymentStatus"
+]
 
 USERS_COLUMNS = ["CustomerID", "Name", "Mobile", "Email", "Address", "Area", "CreatedAt"]
 TRACKING_META_COLUMNS = ["OrderID", "CustomerID", "ItemsJSON", "PickupSlot", "StageIndex", "DeliveryOTP", "PaymentMethod"]
@@ -837,6 +844,57 @@ def parse_safe_stage_index(raw_val):
     except (ValueError, TypeError):
         idx = 0
     return min(max(0, idx), len(TRACKING_STAGES) - 1)
+
+def build_orders_export_excel(orders_df):
+    """Exports ONLY the 'Orders' sheet with exact columns, teal header styling, and center alignment."""
+    export_df = orders_df.copy()
+    for col in EXPORT_ORDERS_COLUMNS:
+        if col not in export_df.columns:
+            export_df[col] = ""
+    export_df = export_df[EXPORT_ORDERS_COLUMNS]
+
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        export_df.to_excel(writer, sheet_name="Orders", index=False)
+        ws = writer.sheets["Orders"]
+
+        center_align = Alignment(horizontal="center", vertical="center")
+        header_fill = PatternFill(start_color="156082", end_color="156082", fill_type="solid")
+        header_font = Font(bold=True, color="FFFFFF", size=11)
+        thin_border = Border(
+            left=Side(style="thin", color="D9E1F2"),
+            right=Side(style="thin", color="D9E1F2"),
+            top=Side(style="thin", color="D9E1F2"),
+            bottom=Side(style="thin", color="D9E1F2"),
+        )
+
+        # Style and center-align header row
+        ws.row_dimensions[1].height = 24
+        for col_idx in range(1, len(EXPORT_ORDERS_COLUMNS) + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = center_align
+            cell.border = thin_border
+
+        # Center-align all data rows and auto-fit column widths
+        for row_idx in range(2, ws.max_row + 1):
+            ws.row_dimensions[row_idx].height = 20
+            for col_idx in range(1, len(EXPORT_ORDERS_COLUMNS) + 1):
+                cell = ws.cell(row=row_idx, column=col_idx)
+                cell.alignment = center_align
+                cell.border = thin_border
+
+        for col_idx, col_name in enumerate(EXPORT_ORDERS_COLUMNS, start=1):
+            col_letter = get_column_letter(col_idx)
+            max_len = len(str(col_name))
+            for row_idx in range(2, ws.max_row + 1):
+                val = str(ws.cell(row=row_idx, column=col_idx).value or "")
+                if len(val) > max_len:
+                    max_len = len(val)
+            ws.column_dimensions[col_letter].width = max_len + 4
+
+    return buf.getvalue()
 
 # ---------------------------------------------------------
 # DATA-DRIVEN SERVICE AVAILABILITY & PRICING ENGINE (O(1) LOOKUP)
@@ -2158,18 +2216,12 @@ def page_admin():
     m3.metric("Delivered Orders", len(orders_df[orders_df["OrderStatus"] == "Completed"]) if not orders_df.empty else 0)
     m4.metric("Feedback / Support Tickets", len(fb_df))
 
-    export_buf = io.BytesIO()
-    with pd.ExcelWriter(export_buf, engine="openpyxl") as writer:
-        orders_df[EXPORT_ORDERS_COLUMNS].to_excel(writer, sheet_name="Orders_Export", index=False)
-        users_df.to_excel(writer, sheet_name="Customers", index=False)
-        fb_df.to_excel(writer, sheet_name="Feedback_Support", index=False)
-        avail_df.to_excel(writer, sheet_name="ServiceAvailability", index=False)
-        price_df.to_excel(writer, sheet_name="PricingMatrix", index=False)
+    export_excel_bytes = build_orders_export_excel(orders_df)
 
     st.download_button(
-        label="📥 Export Orders & Matrix Excel",
-        data=export_buf.getvalue(),
-        file_name=f"WashWave_Orders_Export_{datetime.now().strftime('%Y%m%d')}.xlsx",
+        label="📥 Export Orders Excel",
+        data=export_excel_bytes,
+        file_name=f"WashWave_Orders_{datetime.now().strftime('%Y%m%d')}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         type="primary"
     )
